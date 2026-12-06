@@ -2,9 +2,10 @@ import streamlit as st
 from assets.icons import SVG_SINF_LOGO, get_uinsa_logo_html
 
 
-def render_sidebar() -> dict:
+def render_sidebar(best_val_loss: float | None = None) -> dict:
     """Merender sidebar UINSAGPT dan mengembalikan parameter pengaturan aktif."""
     uinsa_logo_html = get_uinsa_logo_html("logo_uinsa.png", width=34)
+    val_loss_str = f"{best_val_loss:.4f}" if best_val_loss is not None else "Loaded"
 
     with st.sidebar:
         brand_html = (
@@ -26,15 +27,15 @@ def render_sidebar() -> dict:
             '<div class="status-card">'
             '<div class="status-row">'
             '<span>Status Mesin</span>'
-            '<span class="badge-online"><span class="dot-pulse"></span> UI Ready</span>'
+            '<span class="badge-online"><span class="dot-pulse"></span> Active</span>'
             '</div>'
             '<div class="status-row">'
             '<span>Arsitektur</span>'
-            '<span style="font-weight:600; color:#F8FAFC;">Transformer + RAG</span>'
+            '<span style="font-weight:600; color:#F8FAFC;">TF-IDF + MiniGPT</span>'
             '</div>'
             '<div class="status-row">'
-            '<span>Cakupan Data</span>'
-            '<span style="font-weight:600; color:#F8FAFC;">Prodi SI UINSA</span>'
+            '<span>Best Val Loss</span>'
+            f'<span style="font-weight:600; color:#34D399;">{val_loss_str}</span>'
             '</div>'
             '</div>'
         )
@@ -47,33 +48,42 @@ def render_sidebar() -> dict:
         st.markdown("---")
         st.markdown(
             "<p style='font-size:0.75rem; font-weight:700; color:#94A3B8; "
-            "letter-spacing:0.05em; margin-bottom:0.5rem;'>KONFIGURASI LAYANAN</p>",
+            "letter-spacing:0.05em; margin-bottom:0.5rem;'>KONFIGURASI MODEL & RAG</p>",
             unsafe_allow_html=True,
         )
 
-        kategori = st.selectbox(
-            "Fokus Informasi Akademik",
+        mode_label = st.radio(
+            "Mode Generasi",
+            ["Hybrid (TF-IDF + MiniGPT)", "Pure MiniGPT (Tanpa RAG)"],
+            index=0,
+        )
+        mode = "hybrid" if "Hybrid" in mode_label else "pure_minigpt"
+
+        subdomain_filter = st.selectbox(
+            "Filter Subdomain",
             [
-                "Semua Topik Prodi SI",
-                "Kurikulum & Mata Kuliah",
-                "Skripsi & Tugas Akhir",
-                "Kerja Praktik (KP)",
-                "Administrasi & Layanan FST",
+                "Semua Subdomain",
+                "uinsa.ac.id",
+                "fst.uinsa.ac.id",
+                "sinf.uinsa.ac.id",
+                "digilib.uinsa.ac.id",
             ],
         )
 
+        with st.expander("Parameter Decoding MiniGPT"):
+            temperature = st.slider("Temperature", 0.1, 1.5, 0.7, 0.05)
+            top_k_tokens = st.slider("Top-K Sampling", 1, 100, 40, 1)
+            max_new_tokens = st.slider("Max New Tokens", 20, 250, 80, 10)
+            top_k_docs = st.slider("Top-K Dokumen RAG", 1, 5, 3, 1)
+
         show_sources = st.toggle("Tampilkan Rujukan Dokumen", value=True)
 
-        st.markdown("---")
-        st.markdown(
-            '<div style="font-size:0.74rem; color:#94A3B8; line-height:1.55;">'
-            '<strong style="color:#E2E8F0;">Catatan Pengembangan:</strong><br>'
-            'Antarmuka ini merupakan purwarupa interaksi awal sebelum integrasi model Transformer dan basis pengetahuan akademik UINSA.'
-            '</div>',
-            unsafe_allow_html=True,
-        )
-
     return {
-        "kategori": kategori,
+        "mode": mode,
+        "subdomain_filter": subdomain_filter,
+        "temperature": temperature,
+        "top_k_tokens": top_k_tokens,
+        "max_new_tokens": max_new_tokens,
+        "top_k_docs": top_k_docs,
         "show_sources": show_sources,
     }

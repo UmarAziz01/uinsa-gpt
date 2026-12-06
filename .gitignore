@@ -33,3 +33,6 @@ checkpoints/*.pkl
 .idea/
 .DS_Store
 Thumbs.db
+
+
+storage/
