@@ -17,8 +17,8 @@ build/
 .env.local
 
 # Dataset Crawling & Korpus (Ukuran besar, jangan di-push ke Git)
-data/01_raw/
-data/02_processed/
+# data/01_raw/
+# data/02_processed/
 *.jsonl
 *.xlsx
 *.pdf
