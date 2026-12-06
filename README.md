@@ -1,121 +1,138 @@
-Proyek **UINSAGPT** (berbasis arsitektur *Retrieval-Augmented Generation* / RAG), yang mengintegrasikan skrip *crawling* (`requests`/BFS, `crawlee`, dan `scrapy`) yang sudah Anda miliki hingga ke tahap *preprocessing*, *vector database*, dan antarmuka pengguna dengan **Streamlit**.
+# UINSAGPT: Hybrid TF-IDF Retrieval & MiniGPT Decoder-Only Transformer
 
-## Struktur Folder Proyek `uinsagpt/`
+Proyek Ujian Akhir / Praktikum Mata Kuliah **Text Analytics (SIF121146)**  
+Program Studi Sistem Informasi, Fakultas Sains dan Teknologi — UIN Sunan Ampel Surabaya.
 
-```text
-uinsagpt/
-│
-├── .env                          # Menyimpan API keys (OpenAI, Gemini, Qdrant/Pinecone, dll.)
-├── .gitignore                    # Mengabaikan folder data/, vectordb/, .env, __pycache__/
-├── requirements.txt              # Daftar pustaka (beautifulsoup4, scrapy, crawlee, langchain, streamlit, dll.)
-├── README.md                     # Dokumentasi cara menjalankan setiap tahapan pipeline
-│
-├── config/
-│   └── settings.py               # Konfigurasi terpusat (domain target, parameter chunking, model LLM/embedding)
-│
-├── data/                         # Penyimpanan data lokal (diabaikan di Git)
-│   ├── 01_raw/                   # Hasil mentah dari proses crawling
-│   │   ├── bfs/
-│   │   │   ├── daftar_url_web.txt
-│   │   │   └── daftar_url_pdf.txt
-│   │   ├── crawlee/
-│   │   │   ├── output_crawlee_uinsa.jsonl
-│   │   │   └── subdomains_crawlee.txt
-│   │   ├── scrapy/
-│   │   │   ├── output_scrapy_uinsa.jsonl
-│   │   │   └── subdomains_scrapy.txt
-│   │   └── pdfs/                 # File PDF hasil unduhan dari daftar_url_pdf.txt
-│   │
-│   ├── 02_processed/             # Data hasil penggabungan, pembersihan, dan ekstraksi PDF
-│   │   ├── merged_corpus.jsonl   # Gabungan unik (deduplicated) dari BFS, Crawlee, Scrapy, & PDF
-│   │   └── chunks.jsonl          # Teks yang sudah dipotong (chunked) beserta metadata URL & subdomain
-│   │
-│   └── 03_vectordb/              # Penyimpanan lokal Vector Store (misal: ChromaDB / FAISS)
-│       └── chroma_uinsa/
-│
-├── src/                          # Kode sumber utama (modular pipeline)
-│   ├── __init__.py
-│   │
-│   ├── crawler/                  # Tahap 1: Pengumpulan Data (Data Ingestion)
-│   │   ├── __init__.py
-│   │   ├── bfs_crawler.py        # Skrip requests + BeautifulSoup (milik Anda)
-│   │   ├── crawlee_uinsa.py      # Skrip Crawlee + crt.sh (milik Anda)
-│   │   ├── scrapy_uinsa.py       # Skrip Scrapy Spider (milik Anda)
-│   │   └── pdf_downloader.py     # Mengunduh file PDF berdasarkan daftar_url_pdf.txt
-│   │
-│   ├── processing/               # Tahap 2: Pembersihan & Chunking
-│   │   ├── __init__.py
-│   │   ├── pdf_extractor.py      # Ekstraksi teks dari PDF (PyMuPDF / pdfplumber)
-│   │   ├── cleaner_merger.py     # Deduplikasi URL, normalisasi teks, gabung JSONL + PDF
-│   │   └── chunker.py            # Pemotongan teks (RecursiveCharacterTextSplitter) + metadata
-│   │
-│   ├── indexing/                 # Tahap 3: Embedding & Vector Database
-│   │   ├── __init__.py
-│   │   └── build_index.py        # Mengubah chunks.jsonl menjadi vektor dan simpan ke Chroma/FAISS
-│   │
-│   └── rag/                      # Tahap 4: Mesin Pencarian & Generasi Jawaban
-│       ├── __init__.py
-│       ├── retriever.py          # Mencari top-k dokumen relevan (bisa filter per subdomain)
-│       ├── prompts.py            # System prompt khusus asisten kampus UINSA (anti-halusinasi)
-│       └── chain.py              # Orkestrasi konteks + riwayat chat + panggilan LLM
-│
-├── app/                          # Tahap 5: Antarmuka Pengguna (Streamlit)
-│   ├── main.py                   # Entry point utama aplikasi web Streamlit
-│   ├── components/
-│   │   ├── sidebar.py            # Filter subdomain (misal: pmb, digilib, akademik), tombol reset chat
-│   │   └── chat_ui.py            # Tampilan gelembung chat & rendering sitasi/sumber URL UINSA
-│   └── assets/
-│       └── logo_uinsa.png        # Aset visual/logo aplikasi
-│
-├── scripts/                      # Skrip otomasi eksekusi end-to-end
-│   ├── run_crawlers.sh           # Menjalankan semua crawler secara berurutan
-│   └── run_pipeline.py           # Menjalankan cleaning -> chunking -> indexing dalam satu perintah
-│
-└── tests/                        # Pengujian kualitas sistem
-    ├── test_crawler.py           # Unit test fungsi normalize() dan in_scope()
-    └── evaluate_rag.py           # Evaluasi akurasi jawaban berdasarkan dataset soal uji
-
-```
+## Arsitektur Sistem (Hybrid)
+Sistem ini mengintegrasikan dua pilar utama pembelajaran Text Analytics tanpa bergantung pada API LLM eksternal:
+1. **Lapisan Retrieval (Modul 03 — TF-IDF & Cosine Similarity):** Mencari dokumen/paragraf paling relevan dari korpus website UINSA (`*.uinsa.ac.id`) berdasarkan kemiripan vektor kata dengan pertanyaan pengguna.
+2. **Lapisan Generasi (Modul 08 — MiniGPT Transformer dari Nol):** Model *Decoder-only Transformer* berbasis PyTorch (*Token & Positional Embedding*, *Multi-Head Causal Self-Attention*, *FeedForward GELU*, dan *LayerNorm*) yang dilatih dari nol pada korpus UINSA untuk menghasilkan jawaban secara autoregresif.
 
 ---
 
-## Penjelasan Alur Kerja Tiap Direktori
+## Langkah-Langkah Pengerjaan (Dari Awal Sampai Akhir)
 
-| Tahap | Folder / Modul | Peran dalam Pipeline UINSAGPT |
-| --- | --- | --- |
-| **1. Crawling** | `src/crawler/` -> `data/01_raw/` | Menjalankan tiga strategi *crawling* (`bfs_crawler.py`, `crawlee_uinsa.py`, `scrapy_uinsa.py`) untuk menjangkau halaman statis, subdomain dari *CT logs*, serta memisahkan tautan `.pdf` untuk diunduh oleh `pdf_downloader.py`.
+### Tahap 0: Persiapan Lingkungan (Environment Setup)
+1. Buka terminal (PowerShell / CMD) di direktori utama `uinsagpt/`.
+2. Buat dan aktifkan *virtual environment*:
+   ```powershell
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
 
- |
-| **2. Processing** | `src/processing/` -> `data/02_processed/` | Mengekstrak teks PDF, menghapus duplikasi URL lintas *crawler*, membuang *boilerplate* navigasi/footer, lalu memecah teks menjadi potongan kecil (*chunks*) lengkap dengan metadata (`url`, `subdomain`, `title`). |
-| **3. Indexing** | `src/indexing/` -> `data/03_vectordb/` | Membaca `chunks.jsonl`, menghitung representasi vektor menggunakan model *embedding*, dan menyimpannya ke *Vector Database* lokal (seperti ChromaDB atau FAISS). |
-| **4. RAG Core** | `src/rag/` | Mengambil potongan dokumen paling relevan berdasarkan pertanyaan pengguna, menyuntikkannya ke dalam *system prompt*, dan meminta LLM menyusun jawaban beserta rujukan tautan aslinya. |
-| **5. Streamlit UI** | `app/` | Menyediakan antarmuka *chatbot* interaktif di browser, dilengkapi fitur *filter* berdasarkan subdomain (misalnya khusus mencari di `pmb.uinsa.ac.id` atau `digilib.uinsa.ac.id`) dan daftar sumber referensi yang bisa diklik. |
+```
 
-## Cara Menjalankan Proyek (Alur Eksekusi)
+3. Instal seluruh pustaka yang dibutuhkan:
+```powershell
+pip install --upgrade pip
+pip install -r requirements.txt
 
-1. **Jalankan Crawling:**
-```bash
+```
+
+
+
+### Tahap 1: Pengumpulan Data (*Data Collection* — Modul 02)
+
+Jalankan skrip *crawling* untuk mengumpulkan halaman web dan tautan PDF dari seluruh subdomain `uinsa.ac.id`:
+
+1. Jalankan crawler BFS (`requests` + `BeautifulSoup`):
+```powershell
 python src/crawler/bfs_crawler.py
+
+```
+
+
+2. Jalankan crawler Crawlee (dengan penemuan subdomain via `crt.sh`):
+```powershell
 python src/crawler/crawlee_uinsa.py
+
+```
+
+
+3. Jalankan crawler Scrapy:
+```powershell
 python src/crawler/scrapy_uinsa.py
+
+```
+
+
+4. Unduh dokumen PDF dari daftar URL yang terkumpul:
+```powershell
 python src/crawler/pdf_downloader.py
 
 ```
 
 
-2. **Proses Data & Bangun Vector Database:**
-```bash
-python scripts/run_pipeline.py
+
+*Output tahap ini tersimpan di folder `data/01_raw/`.*
+
+### Tahap 2: Pembersihan Data & Pembentukan Korpus (*Pre-processing* — Modul 02)
+
+Gabungkan hasil *crawling* dari Crawlee, Scrapy, dan teks ekstraksi PDF, hapus duplikasi URL, lalu bentuk kamus kosakata (`vocab.json`):
+
+```powershell
+python src/dataset/build_corpus.py
 
 ```
 
+*Output tahap ini:*
 
-3. **Jalankan Aplikasi Streamlit:**
-```bash
+* `data/02_processed/documents.jsonl` (untuk indeks pencarian TF-IDF).
+* `data/02_processed/uinsa_corpus.txt` (untuk melatih MiniGPT).
+* `data/02_processed/vocab.json` (kamus token `stoi` dan `itos`).
+
+### Tahap 3: Membangun Indeks TF-IDF (*Text Representation* — Modul 03)
+
+Bangun matriks pembobotan TF-IDF dari `documents.jsonl` untuk komponen *Retrieval*:
+
+```powershell
+python src/retrieval/build_tfidf.py
+
+```
+
+*Output tahap ini tersimpan di `checkpoints/tfidf_index.pkl`.*
+
+### Tahap 4: Melatih Model Transformer MiniGPT (*Model Training* — Modul 06 & 08)
+
+Latih model `MiniGPT` dari nol menggunakan PyTorch pada `uinsa_corpus.txt` (pembagian data 90% *training* dan 10% *validation*):
+
+```powershell
+python src/training/train.py
+
+```
+
+*Output tahap ini:*
+
+* `checkpoints/minigpt_uinsa_best.pt` (bobot model terbaik berdasarkan *validation loss* terendah).
+* `checkpoints/training_history.csv` (riwayat *Train Loss*, *Validation Loss*, dan *Perplexity*).
+
+*(Catatan: Tahap 2, 3, dan 4 juga dapat dijalankan sekaligus menggunakan perintah `python scripts/run_build_and_train.py`.)*
+
+### Tahap 5: Menjalankan Aplikasi Web Streamlit
+
+Jalankan antarmuka web UINSAGPT untuk menguji mode **Hybrid (TF-IDF + MiniGPT)** maupun mode **Pure MiniGPT**:
+
+```powershell
 streamlit run app/main.py
 
 ```
 
+Akses aplikasi melalui browser di alamat `http://localhost:8501`.
+
+---
+
+## Struktur Evaluasi Model
+
+* **Evaluasi Intrinsik Model Bahasa:** Memantau penurunan *Cross-Entropy Loss* pada data *training* dan *validation* serta menghitung skor **Perplexity** ($\text{PPL} = e^{\text{loss}}$).
+* **Evaluasi Retrieval:** Menampilkan skor **Cosine Similarity** dan sumber URL asli (`*.uinsa.ac.id`) yang digunakan sebagai konteks sebelum generasi teks dilakukan.
 
 
-Apakah Anda ingin saya buatkan contoh kode penghubung untuk salah satu bagian di atas, seperti `cleaner_merger.py` (untuk menggabungkan hasil BFS, Crawlee, dan Scrapy) atau kode `app/main.py` untuk tampilan Streamlit-nya?
+---
+
+## Alur Eksekusi Hybrid saat Pengguna Bertanya di Streamlit
+
+1. **Input Pengguna:** Pengguna mengetik pertanyaan/awalan kalimat (misal: *"jadwal pendaftaran mahasiswa baru jalur mandiri uinsa"*).
+2. **Tahap Retrieval (`searcher.py`):** Sistem menghitung *Cosine Similarity* antara *query* pengguna dengan `tfidf_index.pkl`, lalu mengambil 1–2 potongan teks teratas beserta sumber URL-nya (misal dari `pmb.uinsa.ac.id`)[cite: 3, 4].
+3. **Penyusunan Konteks (`hybrid_generator.py`):** Konteks hasil TF-IDF digabungkan dengan *prompt* pengguna menjadi urutan token ID menggunakan `encode()`[cite: 5].
+4. **Tahap Generasi (`minigpt.py`):** Tensor token diproses melalui *Token + Positional Embedding* dan *Decoder Blocks* (`CausalSelfAttention` + `FeedForward`), lalu `model.generate()` memprediksi token lanjutan secara autoregresif[cite: 5].
+5. **Tampilan Output (`app/main.py`):** Streamlit menampilkan teks hasil generasi MiniGPT lengkap dengan kartu sumber referensi URL dari TF-IDF dan tab analitik performa model.
+

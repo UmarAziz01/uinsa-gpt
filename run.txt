@@ -1,0 +1,24 @@
+python src/crawler/bfs_crawler.py (kumpulkan daftar URL web & PDF).
+python src/crawler/crawlee_uinsa.py (ambil konten halaman berdasarkan penemuan subdomain crt.sh).
+python src/crawler/scrapy_uinsa.py (ambil konten halaman secara paralel via Scrapy).
+python src/crawler/pdf_downloader.py (unduh dokumen PDF yang ditemukan oleh BFS).
+
+python src/dataset/build_corpus.py
+
+python src/retrieval/build_tfidf.py
+
+
+
+cara menjalankan project di windows
+# 1. Setup environment & install library (cukup 1x di awal)
+.\scripts\setup_env.bat
+
+# 2. Kumpulkan data web & PDF UINSA (cukup 1x, atau saat ingin update data)
+.\scripts\run_crawlers.bat
+
+# 3. Bangun korpus, indeks TF-IDF, dan latih MiniGPT (cukup 1x, atau saat ubah hyperparameter)
+.\venv\Scripts\python.exe scripts/run_build_and_train.py
+
+# 4. Buka aplikasi web Streamlit (perintah utama sehari-hari)
+.\venv\Scripts\streamlit.exe run app/main.py
+

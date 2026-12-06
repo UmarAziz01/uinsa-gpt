@@ -1,0 +1,35 @@
+# Virtual Environment
+venv/
+.venv/
+env/
+ENV/
+
+# Python Cache & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Environment Variables & Secrets
+.env
+.env.local
+
+# Dataset Crawling & Korpus (Ukuran besar, jangan di-push ke Git)
+data/01_raw/
+data/02_processed/
+*.jsonl
+*.xlsx
+*.pdf
+
+# Model Checkpoints & TF-IDF Index (File biner besar)
+checkpoints/*.pt
+checkpoints/*.pth
+checkpoints/*.pkl
+
+# IDE & OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
