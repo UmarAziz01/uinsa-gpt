@@ -1,5 +1,12 @@
 import streamlit as st
 from assets.icons import SVG_SINF_LOGO, get_uinsa_logo_html
+from config.settings import (
+    DEFAULT_MAX_NEW_TOKENS,
+    DEFAULT_REPETITION_PENALTY,
+    DEFAULT_TEMPERATURE,
+    DEFAULT_TOP_K,
+    DEFAULT_TOP_P,
+)
 
 
 def render_sidebar(best_val_loss: float | None = None) -> dict:
@@ -71,9 +78,15 @@ def render_sidebar(best_val_loss: float | None = None) -> dict:
         )
 
         with st.expander("Parameter Decoding MiniGPT"):
-            temperature = st.slider("Temperature", 0.1, 1.5, 0.7, 0.05)
-            top_k_tokens = st.slider("Top-K Sampling", 1, 100, 40, 1)
-            max_new_tokens = st.slider("Max New Tokens", 20, 250, 80, 10)
+            temperature = st.slider("Temperature", 0.1, 1.5, DEFAULT_TEMPERATURE, 0.05)
+            top_k_tokens = st.slider("Top-K Sampling", 1, 100, DEFAULT_TOP_K, 1)
+            top_p = st.slider("Top-P (Nucleus)", 0.1, 1.0, DEFAULT_TOP_P, 0.05)
+            repetition_penalty = st.slider(
+                "Repetition Penalty", 1.0, 1.5, DEFAULT_REPETITION_PENALTY, 0.05
+            )
+            max_new_tokens = st.slider(
+                "Max New Tokens", 20, 250, DEFAULT_MAX_NEW_TOKENS, 10
+            )
             top_k_docs = st.slider("Top-K Dokumen RAG", 1, 5, 3, 1)
 
         show_sources = st.toggle("Tampilkan Rujukan Dokumen", value=True)
@@ -83,6 +96,8 @@ def render_sidebar(best_val_loss: float | None = None) -> dict:
         "subdomain_filter": subdomain_filter,
         "temperature": temperature,
         "top_k_tokens": top_k_tokens,
+        "top_p": top_p,
+        "repetition_penalty": repetition_penalty,
         "max_new_tokens": max_new_tokens,
         "top_k_docs": top_k_docs,
         "show_sources": show_sources,

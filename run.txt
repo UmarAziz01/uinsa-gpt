@@ -1,24 +1,43 @@
-python src/crawler/bfs_crawler.py (kumpulkan daftar URL web & PDF).
-python src/crawler/crawlee_uinsa.py (ambil konten halaman berdasarkan penemuan subdomain crt.sh).
-python src/crawler/scrapy_uinsa.py (ambil konten halaman secara paralel via Scrapy).
-python src/crawler/pdf_downloader.py (unduh dokumen PDF yang ditemukan oleh BFS).
+URUTAN PERINTAH UNTUK WINDOWS (PowerShell / CMD)
+=================================================
 
-python src/dataset/build_corpus.py
+TAHAP 1 - KUMPULKAN DATA (cukup 1x, ulangi bila ingin update data situs)
+----------------------------------------------------------------------
+python src/crawler/bfs_crawler.py      (kumpulkan daftar URL web & PDF)
+python src/crawler/crawlee_uinsa.py    (ambil konten halaman via subdomain crt.sh)
+python src/crawler/scrapy_uinsa.py     (ambil konten halaman paralel via Scrapy)
+python src/crawler/pdf_downloader.py   (unduh dokumen PDF yang ditemukan BFS)
 
-python src/retrieval/build_tfidf.py
+TAHAP 2 - BANGUN KORPUS + INDEKS TF-IDF (ulangi bila data crawling berubah)
+-------------------------------------------------------------------------
+python src/dataset/build_corpus.py     (bersihkan boilerplate -> korpus + vocab.json)
+python src/retrieval/build_tfidf.py    (matriks TF-IDF -> checkpoints/tfidf_index.pkl)
 
+TAHAP 3 - LATIH MINIGPT DI GPU (bagian paling lama)
+--------------------------------------------------
+# Pastikan torch sudah versi CUDA (bukan +cpu):
+.\venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 
+# Training (bisa dilanjutkan otomatis bila checkpoint sudah ada)
+.\venv\Scripts\python.exe src/training/train.py
 
-cara menjalankan project di windows
-# 1. Setup environment & install library (cukup 1x di awal)
-.\scripts\setup_env.bat
+# Lama training: ~0,6 detik/iterasi di Quadro P400 (tutup aplikasi berat lain
+# yang memakai GPU). TOTAL_ITERS saat ini 8000 iterasi (~1,5 jam).
 
-# 2. Kumpulkan data web & PDF UINSA (cukup 1x, atau saat ingin update data)
-.\scripts\run_crawlers.bat
+TAHAP 4 - EVALUASI TINGKAT TUGAS
+--------------------------------
+.\venv\Scripts\python.exe src/training/eval_questions.py
+# -> checkpoints/evaluation_report.json (keyword hit rate, confidence, similarity)
 
-# 3. Bangun korpus, indeks TF-IDF, dan latih MiniGPT (cukup 1x, atau saat ubah hyperparameter)
-.\venv\Scripts\python.exe scripts/run_build_and_train.py
-
-# 4. Buka aplikasi web Streamlit (perintah utama sehari-hari)
+TAHAP 5 - JALANKAN APLIKASI WEB (perintah utama sehari-hari)
+-------------------------------------------------------------
 .\venv\Scripts\streamlit.exe run app/main.py
+# buka http://localhost:8501
 
+CATATAN PENTING
+----------------
+- Dataset (data/) dan checkpoint (*.pt, *.pkl) tidak disimpan di Git.
+  Untuk memulihkan, jalankan Tahap 1-3 di atas.
+- Hyperparameter ada di satu tempat: config/settings.py
+- Kalau training terputus, jalankan ulang perintah Tahap 3: model melanjutkan
+  dari checkpoint terakhir (scheduler & optimizer ikut dipulihkan).

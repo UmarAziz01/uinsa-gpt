@@ -17,8 +17,10 @@ build/
 .env.local
 
 # Dataset Crawling & Korpus (Ukuran besar, jangan di-push ke Git)
-# data/01_raw/
-# data/02_processed/
+# Seluruh isi data/ hasil generate pipeline: crawl -> corpus -> vocab.
+# Untuk memulihkan: jalankan `python scripts/run_build_and_train.py`
+data/01_raw/
+data/02_processed/
 *.jsonl
 *.xlsx
 *.pdf
@@ -27,6 +29,10 @@ build/
 checkpoints/*.pt
 checkpoints/*.pth
 checkpoints/*.pkl
+checkpoints/*.bak
+
+# Backup file sementara
+*.bak
 
 # IDE & OS Files
 .vscode/

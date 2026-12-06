@@ -15,6 +15,7 @@ from components.chat_ui import (
     render_quick_prompts,
     render_message,
 )
+from components.analytics_tab import render_analytics_tab
 from src.pipeline.hybrid_generator import UinsaHybridEngine
 
 st.set_page_config(
@@ -46,15 +47,35 @@ def query_uinsagpt(engine: UinsaHybridEngine, user_prompt: str, config: dict) ->
         max_new_tokens=config["max_new_tokens"],
         temperature=config["temperature"],
         top_k_tokens=config["top_k_tokens"],
+        top_p=config["top_p"],
+        repetition_penalty=config["repetition_penalty"],
     )
 
-    generated_text = result.get("generated_continuation", "").strip()
+    answer = result.get("answer", "").strip()
     references = result.get("references", [])
+    answer_source = result.get("answer_source", "model")
+    confidence = result.get("confidence", 0.0)
 
-    # Susun konten jawaban untuk ditampilkan di bubble chat
-    safe_output = html.escape(generated_text) if generated_text else "(Model tidak menghasilkan token lanjutan)"
+    safe_output = html.escape(answer) if answer else "(Model tidak menghasilkan token lanjutan)"
 
-    # Jika mode hybrid menemukan konteks relevan, tampilkan ringkasan konteks teratas + generasi MiniGPT
+    # Label sumber jawaban: generasi model atau ringkasan dokumen hasil retrieval
+    if answer_source == "retrieval":
+        source_label = "Ringkasan Dokumen (TF-IDF)"
+        source_color = "#FBBF24"
+    elif answer_source == "model-low-confidence":
+        source_label = "Generasi MiniGPT (keyakinan rendah)"
+        source_color = "#FBBF24"
+    else:
+        source_label = "Generasi MiniGPT"
+        source_color = "#34D399"
+
+    meta_line = (
+        f"<span style='font-size:0.72rem; color:#94A3B8;'>"
+        f"sumber: {source_label} • confidence: {confidence:.3f}"
+        f"</span>"
+    )
+
+    # Jika mode hybrid menemukan konteks relevan, tampilkan ringkasan konteks teratas + jawaban
     if config["mode"] == "hybrid" and references:
         top_snippet = html.escape(references[0].get("snippet", "").strip())
         content_html = (
@@ -63,12 +84,17 @@ def query_uinsagpt(engine: UinsaHybridEngine, user_prompt: str, config: dict) ->
             f"<span style='color:#E2E8F0;'>{top_snippet}</span>"
             f"</div>"
             f"<div style='border-top:1px solid #333333; padding-top:0.65rem;'>"
-            f"<strong style='color:#34D399;'>Generasi MiniGPT:</strong><br>"
+            f"<strong style='color:{source_color};'>Jawaban:</strong><br>"
             f"<span>{safe_output}</span>"
             f"</div>"
+            f"<div style='margin-top:0.5rem;'>{meta_line}</div>"
         )
     else:
-        content_html = safe_output
+        content_html = (
+            f"<div><strong style='color:{source_color};'>Jawaban:</strong><br>"
+            f"<span>{safe_output}</span></div>"
+            f"<div style='margin-top:0.5rem;'>{meta_line}</div>"
+        )
 
     # Format daftar referensi untuk expander
     formatted_sources = []
@@ -100,22 +126,28 @@ def main():
     config = render_sidebar(best_val_loss=best_val_loss)
     render_hero_banner()
 
-    selected_prompt = None
-    if not st.session_state.messages:
-        selected_prompt = render_quick_prompts()
+    chat_tab, analytics_tab = st.tabs(["💬 Percakapan", "📊 Analitik Model"])
 
-    for msg in st.session_state.messages:
-        render_message(msg, show_sources=config["show_sources"])
+    with chat_tab:
+        selected_prompt = None
+        if not st.session_state.messages:
+            selected_prompt = render_quick_prompts()
 
-    user_input = st.chat_input("Tulis pertanyaan akademik seputar Prodi Sistem Informasi UINSA...")
-    prompt = selected_prompt or user_input
+        for msg in st.session_state.messages:
+            render_message(msg, show_sources=config["show_sources"])
 
-    if prompt:
-        st.session_state.messages.append({"role": "user", "content": html.escape(prompt)})
-        with st.spinner("Mencari dokumen TF-IDF & menyusun respons MiniGPT..."):
-            reply = query_uinsagpt(engine, prompt, config)
-            st.session_state.messages.append(reply)
-        st.rerun()
+        user_input = st.chat_input("Tulis pertanyaan akademik seputar Prodi Sistem Informasi UINSA...")
+        prompt = selected_prompt or user_input
+
+        if prompt:
+            st.session_state.messages.append({"role": "user", "content": html.escape(prompt)})
+            with st.spinner("Mencari dokumen TF-IDF & menyusun respons MiniGPT..."):
+                reply = query_uinsagpt(engine, prompt, config)
+                st.session_state.messages.append(reply)
+            st.rerun()
+
+    with analytics_tab:
+        render_analytics_tab()
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ from config.settings import (
     SIMILARITY_THRESHOLD,
     TFIDF_INDEX_PATH,
 )
+from src.dataset.textutils import split_sentences
 
 
 class TfidfRetriever:
@@ -62,6 +63,45 @@ class TfidfRetriever:
 
         return " ".join(words[best_start : best_start + max_words])
 
+    @staticmethod
+    def extract_answer_sentences(
+        content: str,
+        query: str,
+        max_sentences: int = 3,
+        max_words: int = 120,
+    ) -> str:
+        """
+        Menyusun jawaban ekstraktif: kalimat-kalimat yang paling cocok dengan query.
+
+        Dipakai sebagai jaring pengaman ketika generasi MiniGPT terlalu yakin
+        tetapi isinya tidak nyambung dengan pertanyaan.
+        """
+        sentences = split_sentences(content)
+        if not sentences:
+            return ""
+
+        query_terms = {w for w in re.findall(r"\w+", query.lower()) if len(w) > 2}
+        scored = []
+        for index, sentence in enumerate(sentences):
+            words = re.findall(r"\w+", sentence.lower())
+            if not words:
+                continue
+            hits = sum(1 for term in query_terms if term in words)
+            if hits:
+                scored.append((hits / len(words) ** 0.5, index))
+
+        if not scored:
+            return " ".join(sentences[:max_sentences])[:max_words * 6]
+
+        scored.sort(reverse=True)
+        chosen = sorted(index for _, index in scored[:max_sentences])
+
+        answer = " ".join(sentences[index] for index in chosen)
+        words = answer.split()
+        if len(words) > max_words:
+            answer = " ".join(words[:max_words])
+        return answer
+
     def search(
         self,
         query: str,
@@ -93,6 +133,7 @@ class TfidfRetriever:
                     continue
 
             snippet = self.extract_best_snippet(doc.get("content", ""), query)
+            answer = self.extract_answer_sentences(doc.get("content", ""), query)
             results.append({
                 "id": doc.get("id"),
                 "score": round(score, 4),
@@ -101,6 +142,7 @@ class TfidfRetriever:
                 "url": doc.get("url", ""),
                 "title": doc.get("title", ""),
                 "snippet": snippet,
+                "answer": answer,
             })
 
             if len(results) >= top_k:
